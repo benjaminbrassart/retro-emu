@@ -554,7 +554,18 @@ impl Cpu {
             }
             Instruction::Stop => todo!("stop"),
             Instruction::Halt => todo!("halt"),
-            Instruction::Daa => todo!("daa"),
+            Instruction::Daa => {
+                let flags = self.get_flags();
+                let input = self.a;
+                let (value, carry) = arithmetic::daa(input, flags.carry, flags.half, flags.sub);
+
+                self.a = value;
+                self.update_flags(|flags| {
+                    flags.zero = value == 0;
+                    flags.half = false;
+                    flags.carry = carry;
+                });
+            },
         }
     }
 
