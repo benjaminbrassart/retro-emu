@@ -1,22 +1,18 @@
 pub mod bus;
 
-mod flags;
-pub use flags::*;
-
-mod operands;
-pub use operands::*;
-
-mod instructions;
-pub use instructions::*;
-
-mod decoder;
-use decoder::Decoder;
-
 mod arithmetic;
-
+mod decoder;
 mod executor;
+mod flags;
+mod instructions;
+mod operands;
+mod registers;
 
 use bus::Bus;
+use decoder::Decoder;
+use flags::*;
+use instructions::*;
+use operands::*;
 
 #[derive(Default)]
 pub struct Cpu {
