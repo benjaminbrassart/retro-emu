@@ -422,7 +422,7 @@ mod tests {
         let (instruction, cycles) = decoder.decode_instruction(&mut bus);
 
         assert_eq!(instruction, want);
-        assert_eq!(cycles, pc, "pc register");
+        assert_eq!(cycles, pc, "cycles");
     }
 
     #[test]
