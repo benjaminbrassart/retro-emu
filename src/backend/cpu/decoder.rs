@@ -433,14 +433,17 @@ mod tests {
     #[test]
     fn decode_illegal() {
         // https://gbdev.io/pandocs/CPU_Instruction_Set.html#block-3
-
-        let opcodes = [
-            0xd3, 0xdb, 0xdd, 0xe3, 0xe4, 0xeb, 0xec, 0xed, 0xf4, 0xfc, 0xfd,
-        ];
-
-        for opcode in opcodes {
-            assert_decode(vec![opcode], Instruction::Illegal { opcode }, 1);
-        }
+        assert_decode(vec![0xd3], Instruction::Illegal { opcode: 0xd3 }, 1);
+        assert_decode(vec![0xdb], Instruction::Illegal { opcode: 0xdb }, 1);
+        assert_decode(vec![0xdd], Instruction::Illegal { opcode: 0xdd }, 1);
+        assert_decode(vec![0xe3], Instruction::Illegal { opcode: 0xe3 }, 1);
+        assert_decode(vec![0xe4], Instruction::Illegal { opcode: 0xe4 }, 1);
+        assert_decode(vec![0xeb], Instruction::Illegal { opcode: 0xeb }, 1);
+        assert_decode(vec![0xec], Instruction::Illegal { opcode: 0xec }, 1);
+        assert_decode(vec![0xed], Instruction::Illegal { opcode: 0xed }, 1);
+        assert_decode(vec![0xf4], Instruction::Illegal { opcode: 0xf4 }, 1);
+        assert_decode(vec![0xfc], Instruction::Illegal { opcode: 0xfc }, 1);
+        assert_decode(vec![0xfd], Instruction::Illegal { opcode: 0xfd }, 1);
     }
 
     #[test]
@@ -455,23 +458,38 @@ mod tests {
 
     #[test]
     fn decode_ld_r16_n16() {
-        let inputs = [
-            (0x01, Reg16::BC),
-            (0x11, Reg16::DE),
-            (0x21, Reg16::HL),
-            (0x31, Reg16::SP),
-        ];
-
-        for (opcode, reg) in inputs {
-            assert_decode(
-                vec![opcode, 0xab, 0xcd],
-                Instruction::Load16 {
-                    dst: reg.into(),
-                    src: Operand16::Immediate(0xcdab),
-                },
-                3,
-            );
-        }
+        assert_decode(
+            vec![0x01, 0xab, 0xcd],
+            Instruction::Load16 {
+                dst: Reg16::BC.into(),
+                src: Operand16::Immediate(0xcdab),
+            },
+            3,
+        );
+        assert_decode(
+            vec![0x11, 0xab, 0xcd],
+            Instruction::Load16 {
+                dst: Reg16::DE.into(),
+                src: Operand16::Immediate(0xcdab),
+            },
+            3,
+        );
+        assert_decode(
+            vec![0x21, 0xab, 0xcd],
+            Instruction::Load16 {
+                dst: Reg16::HL.into(),
+                src: Operand16::Immediate(0xcdab),
+            },
+            3,
+        );
+        assert_decode(
+            vec![0x31, 0xab, 0xcd],
+            Instruction::Load16 {
+                dst: Reg16::SP.into(),
+                src: Operand16::Immediate(0xcdab),
+            },
+            3,
+        );
     }
 
     #[test]
@@ -499,26 +517,34 @@ mod tests {
     #[test]
     fn decode_ret() {
         assert_decode(vec![0xc9], Instruction::Ret { condition: None }, 1);
-    }
-
-    #[test]
-    fn decode_ret_cond() {
-        let inputs = [
-            (0xc0, JumpCondition::NZ),
-            (0xc8, JumpCondition::Z),
-            (0xd0, JumpCondition::NC),
-            (0xd8, JumpCondition::C),
-        ];
-
-        for (opcode, condition) in inputs {
-            assert_decode(
-                vec![opcode],
-                Instruction::Ret {
-                    condition: Some(condition),
-                },
-                1,
-            );
-        }
+        assert_decode(
+            vec![0xc0],
+            Instruction::Ret {
+                condition: Some(JumpCondition::NZ),
+            },
+            1,
+        );
+        assert_decode(
+            vec![0xc8],
+            Instruction::Ret {
+                condition: Some(JumpCondition::Z),
+            },
+            1,
+        );
+        assert_decode(
+            vec![0xd0],
+            Instruction::Ret {
+                condition: Some(JumpCondition::NC),
+            },
+            1,
+        );
+        assert_decode(
+            vec![0xd8],
+            Instruction::Ret {
+                condition: Some(JumpCondition::C),
+            },
+            1,
+        );
     }
 
     #[test]
@@ -528,30 +554,18 @@ mod tests {
 
     #[test]
     fn decode_push() {
-        let inputs = [
-            (0xc5, Reg16::BC),
-            (0xd5, Reg16::DE),
-            (0xe5, Reg16::HL),
-            (0xf5, Reg16::AF),
-        ];
-
-        for (opcode, src) in inputs {
-            assert_decode(vec![opcode], Instruction::Push { src }, 1);
-        }
+        assert_decode(vec![0xc5], Instruction::Push { src: Reg16::BC }, 1);
+        assert_decode(vec![0xd5], Instruction::Push { src: Reg16::DE }, 1);
+        assert_decode(vec![0xe5], Instruction::Push { src: Reg16::HL }, 1);
+        assert_decode(vec![0xf5], Instruction::Push { src: Reg16::AF }, 1);
     }
 
     #[test]
     fn decode_pop() {
-        let inputs = [
-            (0xc1, Reg16::BC),
-            (0xd1, Reg16::DE),
-            (0xe1, Reg16::HL),
-            (0xf1, Reg16::AF),
-        ];
-
-        for (opcode, dst) in inputs {
-            assert_decode(vec![opcode], Instruction::Pop { dst }, 1);
-        }
+        assert_decode(vec![0xc1], Instruction::Pop { dst: Reg16::BC }, 1);
+        assert_decode(vec![0xd1], Instruction::Pop { dst: Reg16::DE }, 1);
+        assert_decode(vec![0xe1], Instruction::Pop { dst: Reg16::HL }, 1);
+        assert_decode(vec![0xf1], Instruction::Pop { dst: Reg16::AF }, 1);
     }
 
     #[test]
