@@ -1,3 +1,5 @@
+use std::fmt;
+
 #[derive(Debug, PartialEq, Copy, Clone)]
 pub enum Reg8 {
     A,
@@ -9,8 +11,8 @@ pub enum Reg8 {
     L,
 }
 
-impl std::fmt::Display for Reg8 {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+impl fmt::Display for Reg8 {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> Result<(), fmt::Error> {
         match self {
             Self::A => write!(f, "A"),
             Self::B => write!(f, "B"),
@@ -54,8 +56,8 @@ impl Reg16 {
     }
 }
 
-impl std::fmt::Display for Reg16 {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+impl fmt::Display for Reg16 {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> Result<(), fmt::Error> {
         match self {
             Self::AF => write!(f, "AF"),
             Self::BC => write!(f, "BC"),
@@ -81,8 +83,8 @@ pub enum Address {
     HighC,
 }
 
-impl std::fmt::Display for Address {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+impl fmt::Display for Address {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> Result<(), fmt::Error> {
         match self {
             Self::Register(reg) => write!(f, "{reg}"),
             Self::HL(HLMode::Increment) => write!(f, "{reg}+", reg = Reg16::HL),
@@ -163,8 +165,8 @@ impl From<Address> for Operand8 {
     }
 }
 
-impl std::fmt::Display for Operand8 {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+impl fmt::Display for Operand8 {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> Result<(), fmt::Error> {
         match self {
             Self::Register(reg) => write!(f, "{reg}"),
             Self::Immediate(b) => write!(f, "{b:#04x}"),
@@ -180,8 +182,8 @@ pub enum Operand16 {
     Absolute(u16),
 }
 
-impl std::fmt::Display for Operand16 {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+impl fmt::Display for Operand16 {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> Result<(), fmt::Error> {
         match self {
             Self::Register(reg) => write!(f, "{reg}"),
             Self::Immediate(addr) => write!(f, "{addr:#06x}"),
@@ -216,8 +218,8 @@ impl JumpCondition {
     }
 }
 
-impl std::fmt::Display for JumpCondition {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
+impl fmt::Display for JumpCondition {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> Result<(), fmt::Error> {
         match self {
             Self::NZ => write!(f, "NZ"),
             Self::Z => write!(f, "Z"),
