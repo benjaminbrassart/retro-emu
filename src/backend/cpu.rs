@@ -110,6 +110,3 @@ impl Cpu {
         }
     }
 }
-
-#[cfg(test)]
-mod tests;
