@@ -1,4 +1,4 @@
-mod registers;
+// mod registers;
 
 #[derive(Debug)]
 pub enum LoadCartridgeError {

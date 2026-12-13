@@ -6,7 +6,7 @@ mod executor;
 mod flags;
 mod instructions;
 mod operands;
-mod registers;
+// mod registers;
 
 use bus::Bus;
 use decoder::Decoder;
