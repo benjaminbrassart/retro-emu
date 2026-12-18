@@ -1,9 +1,74 @@
 mod registers;
 
-use super::cpu::bus::Bus;
-use super::mbc::CartridgeMapper;
+use super::{
+    cpu::bus::Bus,
+    mbc::{self, CartridgeMapper},
+};
 
 use registers::IoRegister;
+
+#[repr(transparent)]
+#[derive(Debug)]
+pub struct Offset<const MAX: u16>(u16);
+
+impl<const MAX: u16> Offset<MAX> {
+    pub const fn new(value: u16) -> Self {
+        assert!(value <= MAX);
+        Self(value)
+    }
+}
+
+type WorkRamOffset = Offset<4096>;
+type VideoRamOffset = Offset<8192>;
+type HighRamOffset = Offset<127>;
+type EchoRamOffset = Offset<7680>;
+type OamOffset = Offset<160>;
+type UnusableOffset = Offset<96>;
+type IoOffset = Offset<128>;
+
+#[derive(Debug)]
+enum WorkRamZone {
+    FixedBank(WorkRamOffset),
+    SwitchableBank(WorkRamOffset),
+}
+
+#[derive(Debug)]
+enum MemoryZone {
+    Cartridge(mbc::CartridgeZone),
+    VideoRam(VideoRamOffset),
+    WorkRam(WorkRamZone),
+    EchoRam(EchoRamOffset),
+    Oam(OamOffset),
+    Unusable(UnusableOffset),
+    Io(IoOffset),
+    HighRam(HighRamOffset),
+    InterruptEnable,
+}
+
+impl From<u16> for MemoryZone {
+    fn from(value: u16) -> Self {
+        match value {
+            0x0000..=0x3fff => {
+                Self::Cartridge(mbc::CartridgeZone::FixedRomBank(Offset::new(value)))
+            }
+            0x4000..=0x7fff => Self::Cartridge(mbc::CartridgeZone::FixedRomBank(Offset::new(
+                value - 0x4000,
+            ))),
+            0x8000..=0x9fff => Self::VideoRam(Offset::new(value - 0x8000)),
+            0xa000..=0xbfff => {
+                Self::Cartridge(mbc::CartridgeZone::RamBank(Offset::new(value - 0xa000)))
+            }
+            0xc000..=0xcfff => Self::WorkRam(WorkRamZone::FixedBank(Offset::new(value - 0xc000))),
+            0xd000..=0xdfff => Self::WorkRam(WorkRamZone::FixedBank(Offset::new(value - 0xd000))),
+            0xe000..=0xfdff => Self::EchoRam(Offset::new(value - 0xe000)),
+            0xfe00..=0xfe9f => Self::Oam(Offset::new(value - 0xfe00)),
+            0xfea0..=0xfeff => Self::Unusable(Offset::new(value - 0xfea0)),
+            0xff00..=0xff7f => Self::Io(Offset::new(value - 0xff00)),
+            0xff80..=0xfffe => Self::HighRam(Offset::new(value - 0xff80)),
+            0xffff => Self::InterruptEnable,
+        }
+    }
+}
 
 pub struct Mmu {
     cartridge: Box<dyn CartridgeMapper>,
@@ -39,41 +104,53 @@ impl Mmu {
             reg => todo!("unhandled I/O register: {reg}"),
         }
     }
+
+    fn read_zone(&self, zone: MemoryZone) -> u8 {
+        match zone {
+            MemoryZone::Cartridge(zone) => self.cartridge.read(zone),
+            MemoryZone::VideoRam(Offset(offset)) => todo!("read from vram at {offset:#06x}"),
+            MemoryZone::WorkRam(zone) => todo!("read from wram at {zone:?}"),
+            MemoryZone::EchoRam(Offset(offset)) => {
+                todo!("read from echo ram at {offset:#06x}")
+            }
+            MemoryZone::Oam(Offset(offset)) => todo!("read from oam at {offset:#06x}"),
+            MemoryZone::Unusable(Offset(offset)) => {
+                todo!("read from unusable memort at {offset:#06x}")
+            }
+            MemoryZone::Io(Offset(offset)) => self.read_io(offset as _),
+            MemoryZone::HighRam(Offset(offset)) => todo!("read from hram at {offset:#06x}"),
+            MemoryZone::InterruptEnable => self.interrupt_enable,
+        }
+    }
+
+    fn write_zone(&mut self, zone: MemoryZone, value: u8) {
+        match zone {
+            MemoryZone::Cartridge(zone) => self.cartridge.write(zone, value),
+            MemoryZone::VideoRam(Offset(offset)) => todo!("write to vram at {offset:#06x}"),
+            MemoryZone::WorkRam(zone) => todo!("write to wram at {zone:?}"),
+            MemoryZone::EchoRam(Offset(offset)) => todo!("write to echo ram at {offset:#06x}"),
+            MemoryZone::Oam(Offset(offset)) => todo!("write to oam at {offset:#06x}"),
+            MemoryZone::Unusable(Offset(offset)) => {
+                todo!("write to unusable memory at {offset:#06x}")
+            }
+            MemoryZone::Io(Offset(offset)) => self.write_io(offset as _, value),
+            MemoryZone::HighRam(Offset(offset)) => todo!("write to hram at {offset:#06x}"),
+            MemoryZone::InterruptEnable => self.interrupt_enable = value,
+        }
+    }
 }
 
 impl Bus for Mmu {
     fn read_byte(&self, address: u16) -> u8 {
-        match address {
-            0x0000..=0x7fff => self.cartridge.read_rom(address),
-            0x8000..=0x9fff => todo!("{address:#06x}: read from video RAM"),
-            0xa000..=0xbfff => self.cartridge.read_ram(address - 0xa000),
-            0xc000..=0xcfff => todo!("{address:#06x}: read from work RAM (bank 0)"),
-            0xd000..=0xdfff => todo!("{address:#06x}: read from work RAM switchable bank"),
-            0xe000..=0xfdff => self.read_byte(address - 0x2000), // echo
-            0xfe00..=0xfe9f => todo!("{address:#06x}: read from OAM"),
-            // https://gbdev.io/pandocs/Memory_Map.html#fea0feff-range
-            0xfea0..=0xfeff => todo!("{address:#06x}: read from unusable memory range"),
-            0xff00..=0xff7f => self.read_io((address - 0xff00) as u8),
-            0xff80..=0xfffe => todo!("{address:#06x}: read from high RAM"),
-            0xffff => self.interrupt_enable,
-        }
+        let zone = MemoryZone::from(address);
+
+        self.read_zone(zone)
     }
 
     fn write_byte(&mut self, address: u16, value: u8) {
-        match address {
-            0x0000..=0x7fff => self.cartridge.write_rom(address, value),
-            0x8000..=0x9fff => todo!("{address:#06x}: write to video RAM"),
-            0xa000..=0xbfff => self.cartridge.write_ram(address - 0xa000, value),
-            0xc000..=0xcfff => todo!("{address:#06x}: write to work RAM (bank 0)"),
-            0xd000..=0xdfff => todo!("{address:#06x}: write to work RAM switchable bank"),
-            0xe000..=0xfdff => self.write_byte(address - 0x2000, value), // echo
-            0xfe00..=0xfe9f => todo!("{address:#06x}: write to OAM"),
-            // https://gbdev.io/pandocs/Memory_Map.html#fea0feff-range
-            0xfea0..=0xfeff => todo!("{address:#06x}: write to unusable memory range"),
-            0xff00..=0xff7f => self.write_io((address - 0xff00) as u8, value),
-            0xff80..=0xfffe => todo!("{address:#06x}: write to high RAM"),
-            0xffff => self.interrupt_enable = value,
-        }
+        let zone = MemoryZone::from(address);
+
+        self.write_zone(zone, value)
     }
 
     fn tick_mcycle(&mut self) {
@@ -81,4 +158,10 @@ impl Bus for Mmu {
             self.tick_tcycle();
         }
     }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a() {}
 }
