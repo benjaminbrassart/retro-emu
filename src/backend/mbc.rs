@@ -80,9 +80,15 @@ pub trait CartridgeMapper: Send {
 }
 
 pub struct PlainCartridgeMapper {
-    pub rom: Box<[u8]>,
-    pub ram: Box<[u8]>,
+    rom: Box<[u8]>,
+    ram: Box<[u8]>,
     // pub has_battery: bool,
+}
+
+impl PlainCartridgeMapper {
+    pub fn new(rom: Box<[u8]>, ram: Box<[u8]>) -> Self {
+        Self { rom, ram }
+    }
 }
 
 impl CartridgeMapper for PlainCartridgeMapper {
@@ -163,7 +169,7 @@ where
     let ram = vec![0x00; ram_size].into_boxed_slice();
 
     let mapper: Box<dyn CartridgeMapper> = match rom[0x147] {
-        0x00 | 0x08 | 0x09 => Box::new(PlainCartridgeMapper { rom, ram }),
+        0x00 | 0x08 | 0x09 => Box::new(PlainCartridgeMapper::new(rom, ram)),
         0x01..=0x03 => todo!("cartridge: mbc1"),
         0x05 | 0x06 => todo!("cartridge: mbc2"),
         0x0f..=0x13 => todo!("cartridge: mbc3 (bonus)"),
