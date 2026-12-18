@@ -4,7 +4,7 @@ use std::{
     path,
 };
 
-use crate::error::WithPath;
+use crate::error::{WithContext, WithContextExt};
 
 use super::mmu::Offset;
 
