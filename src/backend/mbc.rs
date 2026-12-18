@@ -4,6 +4,8 @@ use std::{
     path,
 };
 
+use crate::error::WithPath;
+
 use super::mmu::Offset;
 
 pub const ROM_BANK_SIZE: usize = 16 * 1024;
@@ -172,11 +174,16 @@ where
     Ok(mapper)
 }
 
-pub fn load_cartridge_path<P>(path: P) -> Result<Box<dyn CartridgeMapper>, LoadCartridgeError>
+pub fn load_cartridge_path<P>(
+    path: P,
+) -> Result<Box<dyn CartridgeMapper>, WithPath<LoadCartridgeError>>
 where
     P: AsRef<path::Path>,
 {
-    let f = fs::File::open(path)?;
+    let path = path.as_ref();
 
-    load_cartridge(BufReader::new(f))
+    fs::File::open(path)
+        .map_err(LoadCartridgeError::from)
+        .and_then(|f| self::load_cartridge(BufReader::new(f)))
+        .map_err(|err| WithPath::new(path.to_path_buf(), err))
 }
