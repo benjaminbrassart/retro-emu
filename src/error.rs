@@ -1,42 +1,70 @@
-use std::{error, fmt, path};
+//! Extensions for the Result type
+//!
+//! This module is analogous to a subset of the anyhow crate.
+
+use std::{error, fmt};
 
 #[derive(Debug)]
-pub struct WithPath<E> {
-    path: path::PathBuf,
+pub struct WithContext<E, C> {
     inner: E,
+    context: C,
 }
 
-impl<E> WithPath<E> {
-    pub fn new<P>(path: P, inner: E) -> Self
-    where
-        P: Into<path::PathBuf>,
-    {
-        Self {
-            path: path.into(),
-            inner,
-        }
+impl<E, C> WithContext<E, C> {
+    pub fn new(context: C, inner: E) -> Self {
+        Self { context, inner }
     }
 }
 
-impl<E> fmt::Display for WithPath<E>
+impl<E, C> fmt::Display for WithContext<E, C>
 where
     E: fmt::Display,
+    C: fmt::Display,
 {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            "{path}: {err}",
-            path = self.path.display(),
-            err = self.inner
+            "{context}: {err}",
+            context = self.context,
+            err = self.inner,
         )
     }
 }
 
-impl<E> error::Error for WithPath<E>
+impl<E, C> error::Error for WithContext<E, C>
 where
     E: error::Error + 'static,
+    C: fmt::Display + fmt::Debug,
 {
     fn source(&self) -> Option<&(dyn error::Error + 'static)> {
         Some(&self.inner)
+    }
+}
+
+pub trait WithContextExt<T, E> {
+    fn context<C>(self, context: C) -> Result<T, WithContext<E, C>>
+    where
+        C: fmt::Display;
+
+    fn with_context<C, F>(self, f: F) -> Result<T, WithContext<E, C>>
+    where
+        C: fmt::Display,
+        F: FnOnce() -> C;
+}
+
+impl<T, E> WithContextExt<T, E> for Result<T, E> {
+    fn context<C>(self, context: C) -> Result<T, WithContext<E, C>>
+    where
+        C: fmt::Display,
+    {
+        self.map_err(|err| WithContext::new(context, err))
+    }
+
+    fn with_context<C, F>(self, f: F) -> Result<T, WithContext<E, C>>
+    where
+        C: fmt::Display,
+        F: FnOnce() -> C,
+    {
+        self.map_err(|err| WithContext::new(f(), err))
     }
 }

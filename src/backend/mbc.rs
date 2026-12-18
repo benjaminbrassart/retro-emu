@@ -176,7 +176,7 @@ where
 
 pub fn load_cartridge_path<P>(
     path: P,
-) -> Result<Box<dyn CartridgeMapper>, WithPath<LoadCartridgeError>>
+) -> Result<Box<dyn CartridgeMapper>, WithContext<LoadCartridgeError, String>>
 where
     P: AsRef<path::Path>,
 {
@@ -185,5 +185,5 @@ where
     fs::File::open(path)
         .map_err(LoadCartridgeError::from)
         .and_then(|f| self::load_cartridge(BufReader::new(f)))
-        .map_err(|err| WithPath::new(path.to_path_buf(), err))
+        .with_context(|| format!("{path}", path = path.display()))
 }
