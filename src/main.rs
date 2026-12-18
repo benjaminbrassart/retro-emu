@@ -1,8 +1,6 @@
 mod backend;
 mod display;
-mod error;
 
-use std::error::Error;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc};
 use std::thread;
@@ -10,19 +8,19 @@ use std::time::Duration;
 
 fn main() -> process::ExitCode {
     if let Err(err) = retroemu() {
-        eprintln!("retro-emu: {err}");
+        eprintln!("retro-emu: {err:#}");
         process::ExitCode::FAILURE
     } else {
         process::ExitCode::SUCCESS
     }
 }
 
-fn retroemu() -> Result<(), Box<dyn Error>> {
+fn retroemu() -> anyhow::Result<()> {
     let args = std::env::args().skip(1).collect::<Box<[_]>>();
 
     // Check args
     if args.is_empty() || args.len() > 2 {
-        return Err("wrong number of args".into());
+        anyhow::bail!("wrong number of arguments");
     }
 
     let cartridge = backend::mbc::load_cartridge_path(&args[0])?;

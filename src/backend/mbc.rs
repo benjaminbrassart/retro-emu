@@ -1,10 +1,8 @@
 use std::{
-    error, fmt, fs,
+    fs,
     io::{self, BufReader},
-    path,
+    path::{self, PathBuf},
 };
-
-use crate::error::{WithContext, WithContextExt};
 
 use super::mmu::Offset;
 
@@ -21,54 +19,25 @@ pub enum CartridgeZone {
     RamBank(RamBankOffset),
 }
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum LoadCartridgeError {
-    Io { err: io::Error },
+    #[error(transparent)]
+    Io(#[from] io::Error),
 
+    #[error("header truncated")]
     TruncatedHeader,
 
+    #[error("rom size mismatch: expected {expected}, got {actual}")]
     RomSizeMismatch { expected: usize, actual: usize },
 
+    #[error("invalid cartridge type: {id:#04x}")]
     InvalidCartridgeType { id: u8 },
 
+    #[error("invalid rom size: {id:#04x}")]
     InvalidRomSize { id: u8 },
 
+    #[error("invalid ram size: {id:#04x}")]
     InvalidRamSize { id: u8 },
-}
-
-impl fmt::Display for LoadCartridgeError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> Result<(), fmt::Error> {
-        match self {
-            Self::Io { err } => write!(f, "{err}"),
-            Self::TruncatedHeader => write!(f, "header truncated"),
-            Self::RomSizeMismatch { expected, actual } => write!(
-                f,
-                "rom size mismatch: expected {expected}, got {actual} bytes"
-            ),
-            Self::InvalidCartridgeType { id } => write!(f, "invalid cartridge type: {id:02x}"),
-            Self::InvalidRomSize { id } => write!(f, "invalid rom size: {id:02x}"),
-            Self::InvalidRamSize { id } => write!(f, "invalid ram size: {id:02x}"),
-        }
-    }
-}
-
-impl error::Error for LoadCartridgeError {
-    fn source(&self) -> Option<&(dyn error::Error + 'static)> {
-        match self {
-            Self::Io { err } => Some(err),
-            Self::TruncatedHeader => None,
-            Self::RomSizeMismatch { .. } => None,
-            Self::InvalidCartridgeType { .. } => None,
-            Self::InvalidRomSize { .. } => None,
-            Self::InvalidRamSize { .. } => None,
-        }
-    }
-}
-
-impl From<io::Error> for LoadCartridgeError {
-    fn from(err: io::Error) -> Self {
-        Self::Io { err }
-    }
 }
 
 pub trait CartridgeMapper: Send {
@@ -180,9 +149,14 @@ where
     Ok(mapper)
 }
 
-pub fn load_cartridge_path<P>(
-    path: P,
-) -> Result<Box<dyn CartridgeMapper>, WithContext<LoadCartridgeError, String>>
+#[derive(Debug, thiserror::Error)]
+#[error("{path}: {err}", path = path.display())]
+pub struct LoadCartridgePathError {
+    path: PathBuf,
+    err: LoadCartridgeError,
+}
+
+pub fn load_cartridge_path<P>(path: P) -> Result<Box<dyn CartridgeMapper>, LoadCartridgePathError>
 where
     P: AsRef<path::Path>,
 {
@@ -191,5 +165,8 @@ where
     fs::File::open(path)
         .map_err(LoadCartridgeError::from)
         .and_then(|f| self::load_cartridge(BufReader::new(f)))
-        .with_context(|| format!("{path}", path = path.display()))
+        .map_err(|err| LoadCartridgePathError {
+            path: path.to_path_buf(),
+            err,
+        })
 }
