@@ -8,7 +8,7 @@ use super::{
 use registers::IoRegister;
 
 #[repr(transparent)]
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Offset<const MAX: u16>(u16);
 
 impl<const MAX: u16> Offset<MAX> {
@@ -26,13 +26,13 @@ type OamOffset = Offset<160>;
 type UnusableOffset = Offset<96>;
 type IoOffset = Offset<128>;
 
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum WorkRamZone {
-    FixedBank(WorkRamOffset),
-    SwitchableBank(WorkRamOffset),
+    Fixed(WorkRamOffset),
+    Switchable(WorkRamOffset),
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum MemoryZone {
     Cartridge(mbc::CartridgeZone),
     VideoRam(VideoRamOffset),
@@ -48,18 +48,16 @@ enum MemoryZone {
 impl From<u16> for MemoryZone {
     fn from(value: u16) -> Self {
         match value {
-            0x0000..=0x3fff => {
-                Self::Cartridge(mbc::CartridgeZone::FixedRomBank(Offset::new(value)))
-            }
-            0x4000..=0x7fff => Self::Cartridge(mbc::CartridgeZone::FixedRomBank(Offset::new(
+            0x0000..=0x3fff => Self::Cartridge(mbc::CartridgeZone::FixedRom(Offset::new(value))),
+            0x4000..=0x7fff => Self::Cartridge(mbc::CartridgeZone::SwitchableRom(Offset::new(
                 value - 0x4000,
             ))),
             0x8000..=0x9fff => Self::VideoRam(Offset::new(value - 0x8000)),
             0xa000..=0xbfff => {
-                Self::Cartridge(mbc::CartridgeZone::RamBank(Offset::new(value - 0xa000)))
+                Self::Cartridge(mbc::CartridgeZone::Ram(Offset::new(value - 0xa000)))
             }
-            0xc000..=0xcfff => Self::WorkRam(WorkRamZone::FixedBank(Offset::new(value - 0xc000))),
-            0xd000..=0xdfff => Self::WorkRam(WorkRamZone::FixedBank(Offset::new(value - 0xd000))),
+            0xc000..=0xcfff => Self::WorkRam(WorkRamZone::Fixed(Offset::new(value - 0xc000))),
+            0xd000..=0xdfff => Self::WorkRam(WorkRamZone::Switchable(Offset::new(value - 0xd000))),
             0xe000..=0xfdff => Self::EchoRam(Offset::new(value - 0xe000)),
             0xfe00..=0xfe9f => Self::Oam(Offset::new(value - 0xfe00)),
             0xfea0..=0xfeff => Self::Unusable(Offset::new(value - 0xfea0)),

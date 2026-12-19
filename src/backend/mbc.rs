@@ -10,13 +10,13 @@ pub const ROM_BANK_SIZE: usize = 16 * 1024;
 pub const RAM_BANK_SIZE: usize = 4 * 1024;
 
 pub(super) type RomBankOffset = Offset<16384>;
-pub(super) type RamBankOffset = Offset<4096>;
+pub(super) type RamBankOffset = Offset<8192>;
 
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CartridgeZone {
-    FixedRomBank(RomBankOffset),
-    SwitchableRomBank(RomBankOffset),
-    RamBank(RamBankOffset),
+    FixedRom(RomBankOffset),
+    SwitchableRom(RomBankOffset),
+    Ram(RamBankOffset),
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -63,17 +63,17 @@ impl PlainCartridgeMapper {
 impl CartridgeMapper for PlainCartridgeMapper {
     fn read(&self, zone: CartridgeZone) -> u8 {
         match zone {
-            CartridgeZone::FixedRomBank(_) => todo!(),
-            CartridgeZone::SwitchableRomBank(_) => todo!(),
-            CartridgeZone::RamBank(_) => todo!(),
+            CartridgeZone::FixedRom(_) => todo!(),
+            CartridgeZone::SwitchableRom(_) => todo!(),
+            CartridgeZone::Ram(_) => todo!(),
         }
     }
 
     fn write(&mut self, zone: CartridgeZone, value: u8) {
         match zone {
-            CartridgeZone::FixedRomBank(_) => todo!(),
-            CartridgeZone::SwitchableRomBank(_) => todo!(),
-            CartridgeZone::RamBank(_) => todo!(),
+            CartridgeZone::FixedRom(_) => todo!(),
+            CartridgeZone::SwitchableRom(_) => todo!(),
+            CartridgeZone::Ram(_) => todo!(),
         }
     }
 
