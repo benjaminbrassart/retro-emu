@@ -13,7 +13,7 @@ pub struct Offset<const MAX: u16>(u16);
 
 impl<const MAX: u16> Offset<MAX> {
     pub const fn new(value: u16) -> Self {
-        assert!(value <= MAX);
+        assert!(value < MAX);
         Self(value)
     }
 }
