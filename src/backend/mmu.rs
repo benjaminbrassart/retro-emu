@@ -160,6 +160,38 @@ impl Bus for Mmu {
 
 #[cfg(test)]
 mod tests {
+    use crate::backend::{
+        mbc::CartridgeZone,
+        mmu::{MemoryZone, Offset},
+    };
+
     #[test]
-    fn a() {}
+    fn all_addressable() {
+        for address in 0..=u16::MAX {
+            let _zone = MemoryZone::from(address);
+        }
+    }
+
+    #[test]
+    fn address_zone() {
+        assert_eq!(
+            MemoryZone::from(0x0000),
+            MemoryZone::Cartridge(CartridgeZone::FixedRom(Offset::new(0x0000))),
+        );
+
+        assert_eq!(
+            MemoryZone::from(0x3fff),
+            MemoryZone::Cartridge(CartridgeZone::FixedRom(Offset::new(0x3fff))),
+        );
+
+        assert_eq!(
+            MemoryZone::from(0x4000),
+            MemoryZone::Cartridge(CartridgeZone::SwitchableRom(Offset::new(0x0000))),
+        );
+
+        assert_eq!(
+            MemoryZone::from(0x7fff),
+            MemoryZone::Cartridge(CartridgeZone::SwitchableRom(Offset::new(0x3fff))),
+        );
+    }
 }
