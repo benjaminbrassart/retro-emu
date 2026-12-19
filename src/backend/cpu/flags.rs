@@ -42,7 +42,7 @@ mod tests {
     #[track_caller]
     fn assert_equal_flags_bits(bits: u8, flags: CpuFlags) {
         // check that flags-to-bits conversion works
-        assert_eq!(bits, Into::<u8>::into(flags));
+        assert_eq!(bits, flags.into());
         // check that bits-to-flags conversion works
         assert_eq!(flags, bits.into());
         // check that invalid bits are ignored
