@@ -9,9 +9,11 @@ use registers::IoRegister;
 
 #[repr(transparent)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Offset<const MAX: u16>(u16);
+pub struct Offset<const MAX: u16>(pub u16);
 
 impl<const MAX: u16> Offset<MAX> {
+    pub const MAX: u16 = MAX;
+
     pub const fn new(value: u16) -> Self {
         assert!(value < MAX);
         Self(value)

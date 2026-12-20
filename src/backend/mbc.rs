@@ -63,17 +63,31 @@ impl PlainCartridgeMapper {
 impl CartridgeMapper for PlainCartridgeMapper {
     fn read(&self, zone: CartridgeZone) -> u8 {
         match zone {
-            CartridgeZone::FixedRom(_) => todo!(),
-            CartridgeZone::SwitchableRom(_) => todo!(),
-            CartridgeZone::Ram(_) => todo!(),
+            CartridgeZone::FixedRom(Offset(offset)) => {
+                self.rom.get(usize::from(offset)).copied().unwrap_or(0xff)
+            }
+            CartridgeZone::SwitchableRom(Offset(offset)) => self
+                .rom
+                .get(usize::from(offset + RomBankOffset::MAX))
+                .copied()
+                .unwrap_or(0xff),
+            CartridgeZone::Ram(Offset(offset)) => {
+                self.ram.get(usize::from(offset)).copied().unwrap_or(0xff)
+            }
         }
     }
 
     fn write(&mut self, zone: CartridgeZone, value: u8) {
         match zone {
-            CartridgeZone::FixedRom(_) => todo!(),
-            CartridgeZone::SwitchableRom(_) => todo!(),
-            CartridgeZone::Ram(_) => todo!(),
+            // writing to rom zone does nothing on a "dumb" cartrige mapper since there's no register
+            CartridgeZone::FixedRom(Offset(_)) => (),
+            // ditto
+            CartridgeZone::SwitchableRom(Offset(_)) => (),
+            CartridgeZone::Ram(Offset(offset)) => {
+                if let Some(b) = self.ram.get_mut(usize::from(offset)) {
+                    *b = value;
+                }
+            }
         }
     }
 
