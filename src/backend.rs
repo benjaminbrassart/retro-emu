@@ -1,6 +1,8 @@
-mod apu;
+// mod apu;
 mod cpu;
-mod input;
-mod mbc;
-mod ppu;
-mod timer;
+pub mod emulator;
+// mod input;
+pub mod mbc;
+mod mmu;
+// mod ppu;
+// mod timer;
