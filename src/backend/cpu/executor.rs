@@ -3,11 +3,11 @@ use super::*;
 
 impl Cpu {
     pub fn get_flags(&self) -> CpuFlags {
-        self.f.into()
+        CpuFlags::from_bits_truncate(self.f)
     }
 
     pub fn set_flags(&mut self, flags: CpuFlags) {
-        self.f = flags.into()
+        self.f = flags.bits()
     }
 
     pub fn update_flags<F>(&mut self, f: F)
@@ -26,10 +26,10 @@ impl Cpu {
 
         match condition {
             None => true,
-            Some(JumpCondition::NZ) => !flags.zero,
-            Some(JumpCondition::Z) => flags.zero,
-            Some(JumpCondition::NC) => !flags.carry,
-            Some(JumpCondition::C) => flags.carry,
+            Some(JumpCondition::NZ) => !flags.contains(CpuFlag::Zero),
+            Some(JumpCondition::Z) => flags.contains(CpuFlag::Zero),
+            Some(JumpCondition::NC) => !flags.contains(CpuFlag::Carry),
+            Some(JumpCondition::C) => flags.contains(CpuFlag::Carry),
         }
     }
 
@@ -203,9 +203,9 @@ impl Cpu {
 
                 self.store_word(bus, src.into(), res);
                 self.update_flags(|flags| {
-                    flags.sub = false;
-                    flags.half = half;
-                    flags.carry = carry;
+                    flags.remove(CpuFlag::Sub);
+                    flags.set(CpuFlag::Half, half);
+                    flags.set(CpuFlag::Carry, carry);
                 });
             }
             Instruction::AddSP { offset } => {
@@ -213,10 +213,10 @@ impl Cpu {
 
                 self.sp = res;
                 self.update_flags(|flags| {
-                    flags.zero = false;
-                    flags.sub = false;
-                    flags.half = half;
-                    flags.carry = carry;
+                    flags.remove(CpuFlag::Zero);
+                    flags.remove(CpuFlag::Sub);
+                    flags.set(CpuFlag::Half, half);
+                    flags.set(CpuFlag::Carry, carry);
                 });
             }
             Instruction::LoadSPOffset { offset } => {
@@ -224,10 +224,10 @@ impl Cpu {
 
                 self.set_hl(res);
                 self.update_flags(|flags| {
-                    flags.zero = false;
-                    flags.sub = false;
-                    flags.half = half;
-                    flags.carry = carry;
+                    flags.remove(CpuFlag::Zero);
+                    flags.remove(CpuFlag::Sub);
+                    flags.set(CpuFlag::Half, half);
+                    flags.set(CpuFlag::Carry, carry);
                 });
             }
             Instruction::Add { src } => {
@@ -237,10 +237,10 @@ impl Cpu {
 
                 self.a = res;
                 self.update_flags(|flags| {
-                    flags.zero = res == 0;
-                    flags.sub = false;
-                    flags.half = half;
-                    flags.carry = carry;
+                    flags.set(CpuFlag::Zero, res == 0);
+                    flags.remove(CpuFlag::Sub);
+                    flags.set(CpuFlag::Half, half);
+                    flags.set(CpuFlag::Carry, carry);
                 });
             }
             Instruction::Adc { src } => {
@@ -565,7 +565,7 @@ impl Cpu {
                     flags.half = false;
                     flags.carry = carry;
                 });
-            },
+            }
         }
     }
 
