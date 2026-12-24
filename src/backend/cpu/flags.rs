@@ -1,6 +1,6 @@
-#[enumflags2::bitflags]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
+#[enumflags2::bitflags]
 pub enum CpuFlag {
     Zero = 1 << 7,
     Sub = 1 << 6,
