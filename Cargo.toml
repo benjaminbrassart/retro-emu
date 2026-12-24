@@ -5,4 +5,7 @@ edition = "2024"
 rust-version = "1.97"
 
 [dependencies]
+anyhow = "1.0.105"
+enumflags2 = "0.7.12"
 sdl2 = { version = "0.38.0", features = ["ttf"] }
+thiserror = "2.0.21"

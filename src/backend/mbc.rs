@@ -1,87 +1,93 @@
-// mod registers;
+use std::{
+    fs,
+    io::{self, BufReader},
+    path::{self, PathBuf},
+};
 
-#[derive(Debug)]
+use super::mmu::Offset;
+
+pub const ROM_BANK_SIZE: usize = 16 * 1024;
+pub const RAM_BANK_SIZE: usize = 4 * 1024;
+
+pub(super) type RomBankOffset = Offset<16384>;
+pub(super) type RamBankOffset = Offset<8192>;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CartridgeZone {
+    FixedRom(RomBankOffset),
+    SwitchableRom(RomBankOffset),
+    Ram(RamBankOffset),
+}
+
+#[derive(Debug, thiserror::Error)]
 pub enum LoadCartridgeError {
-    Io { err: std::io::Error },
+    #[error(transparent)]
+    Io(#[from] io::Error),
 
+    #[error("header truncated")]
     TruncatedHeader,
 
+    #[error("rom size mismatch: expected {expected}, got {actual}")]
     RomSizeMismatch { expected: usize, actual: usize },
 
+    #[error("invalid cartridge type: {id:#04x}")]
     InvalidCartridgeType { id: u8 },
 
+    #[error("invalid rom size: {id:#04x}")]
     InvalidRomSize { id: u8 },
 
+    #[error("invalid ram size: {id:#04x}")]
     InvalidRamSize { id: u8 },
 }
 
-impl std::fmt::Display for LoadCartridgeError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> Result<(), std::fmt::Error> {
-        match self {
-            Self::Io { err } => write!(f, "{err}"),
-            Self::TruncatedHeader => write!(f, "header truncated"),
-            Self::RomSizeMismatch { expected, actual } => write!(
-                f,
-                "rom size mismatch: expected {expected}, got {actual} bytes"
-            ),
-            Self::InvalidCartridgeType { id } => write!(f, "invalid cartridge type: {id:02x}"),
-            Self::InvalidRomSize { id } => write!(f, "invalid rom size: {id:02x}"),
-            Self::InvalidRamSize { id } => write!(f, "invalid ram size: {id:02x}"),
-        }
-    }
-}
-
-impl std::error::Error for LoadCartridgeError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Io { err } => Some(err),
-            Self::TruncatedHeader => None,
-            Self::RomSizeMismatch { .. } => None,
-            Self::InvalidCartridgeType { .. } => None,
-            Self::InvalidRomSize { .. } => None,
-            Self::InvalidRamSize { .. } => None,
-        }
-    }
-}
-
-impl From<std::io::Error> for LoadCartridgeError {
-    fn from(err: std::io::Error) -> Self {
-        Self::Io { err }
-    }
-}
-
 pub trait CartridgeMapper: Send {
-    fn read_rom(&self, address: u16) -> u8;
+    fn read(&self, zone: CartridgeZone) -> u8;
 
-    fn read_ram(&self, address: u16) -> u8;
-
-    fn write_rom(&mut self, address: u16, value: u8);
-
-    fn write_ram(&mut self, address: u16, value: u8);
+    fn write(&mut self, zone: CartridgeZone, value: u8);
 
     fn tick(&mut self);
 }
 
 pub struct PlainCartridgeMapper {
-    pub rom: Box<[u8]>,
-    pub ram: Box<[u8]>,
+    rom: Box<[u8]>,
+    ram: Box<[u8]>,
     // pub has_battery: bool,
 }
 
+impl PlainCartridgeMapper {
+    pub fn new(rom: Box<[u8]>, ram: Box<[u8]>) -> Self {
+        Self { rom, ram }
+    }
+}
+
 impl CartridgeMapper for PlainCartridgeMapper {
-    fn read_rom(&self, address: u16) -> u8 {
-        *self.rom.get(address as usize).unwrap_or(&0xff)
+    fn read(&self, zone: CartridgeZone) -> u8 {
+        match zone {
+            CartridgeZone::FixedRom(Offset(offset)) => {
+                self.rom.get(usize::from(offset)).copied().unwrap_or(0xff)
+            }
+            CartridgeZone::SwitchableRom(Offset(offset)) => self
+                .rom
+                .get(usize::from(offset + RomBankOffset::MAX))
+                .copied()
+                .unwrap_or(0xff),
+            CartridgeZone::Ram(Offset(offset)) => {
+                self.ram.get(usize::from(offset)).copied().unwrap_or(0xff)
+            }
+        }
     }
 
-    fn read_ram(&self, address: u16) -> u8 {
-        *self.ram.get(address as usize).unwrap_or(&0xff)
-    }
-
-    fn write_rom(&mut self, _: u16, _: u8) {}
-
-    fn write_ram(&mut self, address: u16, value: u8) {
-        if let Some(b) = self.ram.get_mut(address as usize) {
-            *b = value
+    fn write(&mut self, zone: CartridgeZone, value: u8) {
+        match zone {
+            // writing to rom zone does nothing on a "dumb" cartrige mapper since there's no register
+            CartridgeZone::FixedRom(Offset(_)) => (),
+            // ditto
+            CartridgeZone::SwitchableRom(Offset(_)) => (),
+            CartridgeZone::Ram(Offset(offset)) => {
+                if let Some(b) = self.ram.get_mut(usize::from(offset)) {
+                    *b = value;
+                }
+            }
         }
     }
 
@@ -90,19 +96,19 @@ impl CartridgeMapper for PlainCartridgeMapper {
 
 pub fn load_cartridge<R>(mut r: R) -> Result<Box<dyn CartridgeMapper>, LoadCartridgeError>
 where
-    R: std::io::Read,
+    R: io::Read,
 {
-    const ROM_BANK_SIZE: usize = 16 * 1024; // 16 KiB
-    const RAM_BANK_SIZE: usize = 8 * 1024; //  8 KiB
+    const HEADER_SIZE: usize = 336;
 
-    let mut rom = Vec::new();
+    let mut rom = vec![0x00; HEADER_SIZE];
 
-    // XXX does not work with devtmpfs pseudofiles (/dev/zero, etc.)
-    _ = r.read_to_end(&mut rom)?;
-
-    if rom.len() < 336 {
-        return Err(LoadCartridgeError::TruncatedHeader);
-    }
+    if let Err(err) = r.read_exact(&mut rom) {
+        return if err.kind() == io::ErrorKind::UnexpectedEof {
+            Err(LoadCartridgeError::TruncatedHeader)
+        } else {
+            Err(err.into())
+        };
+    };
 
     let rom_banks = match rom[0x148] {
         0x00 => 2,
@@ -129,44 +135,52 @@ where
     let rom_size = ROM_BANK_SIZE * rom_banks;
     let ram_size = RAM_BANK_SIZE * ram_banks;
 
-    if rom.len() != rom_size {
-        return Err(LoadCartridgeError::RomSizeMismatch {
-            expected: rom_size,
-            actual: rom.len(),
-        });
+    rom.resize(rom_size, 0x00);
+
+    if let Err(err) = r.read_exact(&mut rom[HEADER_SIZE..]) {
+        return if err.kind() == io::ErrorKind::UnexpectedEof {
+            Err(LoadCartridgeError::RomSizeMismatch {
+                expected: rom_size,
+                actual: rom.len(),
+            })
+        } else {
+            Err(err.into())
+        };
     }
 
-    let ram = vec![0x00; ram_size];
+    let rom = rom.into_boxed_slice();
+    let ram = vec![0x00; ram_size].into_boxed_slice();
 
     let mapper: Box<dyn CartridgeMapper> = match rom[0x147] {
-        0x00 | 0x08 => Box::new(PlainCartridgeMapper {
-            rom: rom.into_boxed_slice(),
-            ram: ram.into_boxed_slice(),
-            // has_battery: false,
-        }),
-
-        0x09 => Box::new(PlainCartridgeMapper {
-            rom: rom.into_boxed_slice(),
-            ram: ram.into_boxed_slice(),
-            // has_battery: true,
-        }),
-
+        0x00 | 0x08 | 0x09 => Box::new(PlainCartridgeMapper::new(rom, ram)),
         0x01..=0x03 => todo!("cartridge: mbc1"),
         0x05 | 0x06 => todo!("cartridge: mbc2"),
         0x0f..=0x13 => todo!("cartridge: mbc3 (bonus)"),
         0x19..=0x1e => todo!("cartridge: mbc5"),
-
         id => return Err(LoadCartridgeError::InvalidCartridgeType { id }),
     };
 
     Ok(mapper)
 }
 
-pub fn load_cartridge_path<P>(path: P) -> Result<Box<dyn CartridgeMapper>, LoadCartridgeError>
-where
-    P: AsRef<std::path::Path>,
-{
-    let f = std::fs::File::open(path)?;
+#[derive(Debug, thiserror::Error)]
+#[error("{path}: {err}", path = path.display())]
+pub struct LoadCartridgePathError {
+    path: PathBuf,
+    err: LoadCartridgeError,
+}
 
-    load_cartridge(f)
+pub fn load_cartridge_path<P>(path: P) -> Result<Box<dyn CartridgeMapper>, LoadCartridgePathError>
+where
+    P: AsRef<path::Path>,
+{
+    let path = path.as_ref();
+
+    fs::File::open(path)
+        .map_err(LoadCartridgeError::from)
+        .and_then(|f| self::load_cartridge(BufReader::new(f)))
+        .map_err(|err| LoadCartridgePathError {
+            path: path.to_path_buf(),
+            err,
+        })
 }

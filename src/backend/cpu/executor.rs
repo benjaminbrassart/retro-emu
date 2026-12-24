@@ -3,11 +3,11 @@ use super::*;
 
 impl Cpu {
     pub fn get_flags(&self) -> CpuFlags {
-        self.f.into()
+        CpuFlags::from_bits_truncate(self.f)
     }
 
     pub fn set_flags(&mut self, flags: CpuFlags) {
-        self.f = flags.into()
+        self.f = flags.bits()
     }
 
     pub fn update_flags<F>(&mut self, f: F)
@@ -26,10 +26,10 @@ impl Cpu {
 
         match condition {
             None => true,
-            Some(JumpCondition::NZ) => !flags.zero,
-            Some(JumpCondition::Z) => flags.zero,
-            Some(JumpCondition::NC) => !flags.carry,
-            Some(JumpCondition::C) => flags.carry,
+            Some(JumpCondition::NZ) => !flags.contains(CpuFlag::Zero),
+            Some(JumpCondition::Z) => flags.contains(CpuFlag::Zero),
+            Some(JumpCondition::NC) => !flags.contains(CpuFlag::Carry),
+            Some(JumpCondition::C) => flags.contains(CpuFlag::Carry),
         }
     }
 
@@ -203,9 +203,9 @@ impl Cpu {
 
                 self.store_word(bus, src.into(), res);
                 self.update_flags(|flags| {
-                    flags.sub = false;
-                    flags.half = half;
-                    flags.carry = carry;
+                    flags.remove(CpuFlag::Sub);
+                    flags.set(CpuFlag::Half, half);
+                    flags.set(CpuFlag::Carry, carry);
                 });
             }
             Instruction::AddSP { offset } => {
@@ -213,10 +213,10 @@ impl Cpu {
 
                 self.sp = res;
                 self.update_flags(|flags| {
-                    flags.zero = false;
-                    flags.sub = false;
-                    flags.half = half;
-                    flags.carry = carry;
+                    flags.remove(CpuFlag::Zero);
+                    flags.remove(CpuFlag::Sub);
+                    flags.set(CpuFlag::Half, half);
+                    flags.set(CpuFlag::Carry, carry);
                 });
             }
             Instruction::LoadSPOffset { offset } => {
@@ -224,10 +224,10 @@ impl Cpu {
 
                 self.set_hl(res);
                 self.update_flags(|flags| {
-                    flags.zero = false;
-                    flags.sub = false;
-                    flags.half = half;
-                    flags.carry = carry;
+                    flags.remove(CpuFlag::Zero);
+                    flags.remove(CpuFlag::Sub);
+                    flags.set(CpuFlag::Half, half);
+                    flags.set(CpuFlag::Carry, carry);
                 });
             }
             Instruction::Add { src } => {
@@ -237,24 +237,24 @@ impl Cpu {
 
                 self.a = res;
                 self.update_flags(|flags| {
-                    flags.zero = res == 0;
-                    flags.sub = false;
-                    flags.half = half;
-                    flags.carry = carry;
+                    flags.set(CpuFlag::Zero, res == 0);
+                    flags.remove(CpuFlag::Sub);
+                    flags.set(CpuFlag::Half, half);
+                    flags.set(CpuFlag::Carry, carry);
                 });
             }
             Instruction::Adc { src } => {
                 let lhs = self.a;
                 let rhs = self.fetch_byte(bus, src);
-                let carry = self.get_flags().carry;
+                let carry = self.get_flags().contains(CpuFlag::Zero);
                 let (res, half, carry) = arithmetic::adc(lhs, rhs, carry);
 
                 self.a = res;
                 self.update_flags(|flags| {
-                    flags.zero = res == 0;
-                    flags.sub = false;
-                    flags.half = half;
-                    flags.carry = carry;
+                    flags.set(CpuFlag::Zero, res == 0);
+                    flags.remove(CpuFlag::Sub);
+                    flags.set(CpuFlag::Half, half);
+                    flags.set(CpuFlag::Carry, carry);
                 });
             }
             Instruction::Sub { src } => {
@@ -264,24 +264,24 @@ impl Cpu {
 
                 self.a = res;
                 self.update_flags(|flags| {
-                    flags.zero = res == 0;
-                    flags.sub = true;
-                    flags.half = half;
-                    flags.carry = carry;
+                    flags.set(CpuFlag::Zero, res == 0);
+                    flags.insert(CpuFlag::Sub);
+                    flags.set(CpuFlag::Half, half);
+                    flags.set(CpuFlag::Carry, carry);
                 });
             }
             Instruction::Sbc { src } => {
                 let lhs = self.a;
                 let rhs = self.fetch_byte(bus, src);
-                let carry = self.get_flags().carry;
+                let carry = self.get_flags().contains(CpuFlag::Carry);
                 let (res, half, carry) = arithmetic::sbc(lhs, rhs, carry);
 
                 self.a = res;
                 self.update_flags(|flags| {
-                    flags.zero = res == 0;
-                    flags.sub = true;
-                    flags.half = half;
-                    flags.carry = carry;
+                    flags.set(CpuFlag::Zero, res == 0);
+                    flags.insert(CpuFlag::Sub);
+                    flags.set(CpuFlag::Half, half);
+                    flags.set(CpuFlag::Carry, carry);
                 });
             }
             Instruction::And { src } => {
@@ -291,10 +291,10 @@ impl Cpu {
 
                 self.a = res;
                 self.update_flags(|flags| {
-                    flags.zero = res == 0;
-                    flags.sub = false;
-                    flags.half = true;
-                    flags.carry = false;
+                    flags.set(CpuFlag::Zero, res == 0);
+                    flags.remove(CpuFlag::Sub);
+                    flags.insert(CpuFlag::Half);
+                    flags.remove(CpuFlag::Carry);
                 });
             }
             Instruction::Xor { src } => {
@@ -304,10 +304,10 @@ impl Cpu {
 
                 self.a = res;
                 self.update_flags(|flags| {
-                    flags.zero = res == 0;
-                    flags.sub = false;
-                    flags.half = false;
-                    flags.carry = false;
+                    flags.set(CpuFlag::Zero, res == 0);
+                    flags.remove(CpuFlag::Sub);
+                    flags.remove(CpuFlag::Half);
+                    flags.remove(CpuFlag::Carry);
                 });
             }
             Instruction::Or { src } => {
@@ -317,10 +317,10 @@ impl Cpu {
 
                 self.a = res;
                 self.update_flags(|flags| {
-                    flags.zero = res == 0;
-                    flags.sub = false;
-                    flags.half = false;
-                    flags.carry = false;
+                    flags.set(CpuFlag::Zero, res == 0);
+                    flags.remove(CpuFlag::Sub);
+                    flags.remove(CpuFlag::Half);
+                    flags.remove(CpuFlag::Carry);
                 });
             }
             Instruction::Cp { src } => {
@@ -329,10 +329,10 @@ impl Cpu {
                 let (res, half, carry) = arithmetic::sub(lhs, rhs);
 
                 self.update_flags(|flags| {
-                    flags.zero = res == 0;
-                    flags.sub = true;
-                    flags.half = half;
-                    flags.carry = carry;
+                    flags.set(CpuFlag::Zero, res == 0);
+                    flags.insert(CpuFlag::Sub);
+                    flags.set(CpuFlag::Half, half);
+                    flags.set(CpuFlag::Carry, carry);
                 });
             }
             Instruction::Inc8 { reg } => {
@@ -341,9 +341,9 @@ impl Cpu {
 
                 self.store_byte(bus, reg, res);
                 self.update_flags(|flags| {
-                    flags.zero = res == 0;
-                    flags.sub = false;
-                    flags.half = half;
+                    flags.set(CpuFlag::Zero, res == 0);
+                    flags.remove(CpuFlag::Sub);
+                    flags.set(CpuFlag::Half, half);
                 });
             }
             Instruction::Dec8 { reg } => {
@@ -352,9 +352,9 @@ impl Cpu {
 
                 self.store_byte(bus, reg, res);
                 self.update_flags(|flags| {
-                    flags.zero = res == 0;
-                    flags.sub = true;
-                    flags.half = half;
+                    flags.set(CpuFlag::Zero, res == 0);
+                    flags.insert(CpuFlag::Sub);
+                    flags.set(CpuFlag::Half, half);
                 });
             }
             Instruction::Load8 { dst, src } => {
@@ -373,22 +373,22 @@ impl Cpu {
             Instruction::Cpl => {
                 self.a = !self.a;
                 self.update_flags(|flags| {
-                    flags.sub = true;
-                    flags.half = true;
+                    flags.insert(CpuFlag::Sub);
+                    flags.insert(CpuFlag::Half);
                 });
             }
             Instruction::Scf => {
                 self.update_flags(|flags| {
-                    flags.sub = false;
-                    flags.half = false;
-                    flags.carry = true;
+                    flags.remove(CpuFlag::Sub);
+                    flags.remove(CpuFlag::Half);
+                    flags.insert(CpuFlag::Carry);
                 });
             }
             Instruction::Ccf => {
                 self.update_flags(|flags| {
-                    flags.sub = false;
-                    flags.half = false;
-                    flags.carry = !flags.carry;
+                    flags.remove(CpuFlag::Sub);
+                    flags.remove(CpuFlag::Half);
+                    flags.toggle(CpuFlag::Carry);
                 });
             }
             Instruction::Rlca => {
@@ -396,10 +396,10 @@ impl Cpu {
 
                 self.a = value;
                 self.update_flags(|flags| {
-                    flags.zero = false;
-                    flags.sub = false;
-                    flags.half = false;
-                    flags.carry = carry;
+                    flags.remove(CpuFlag::Zero);
+                    flags.remove(CpuFlag::Sub);
+                    flags.remove(CpuFlag::Half);
+                    flags.set(CpuFlag::Carry, carry);
                 });
             }
             Instruction::Rlc { src } => {
@@ -408,33 +408,35 @@ impl Cpu {
 
                 self.store_byte(bus, src, value);
                 self.update_flags(|flags| {
-                    flags.zero = value == 0;
-                    flags.sub = false;
-                    flags.half = false;
-                    flags.carry = carry;
+                    flags.set(CpuFlag::Zero, value == 0);
+                    flags.remove(CpuFlag::Sub);
+                    flags.remove(CpuFlag::Half);
+                    flags.set(CpuFlag::Carry, carry);
                 });
             }
             Instruction::Rla => {
-                let (value, carry) = arithmetic::rl(self.a, self.get_flags().carry);
+                let (value, carry) =
+                    arithmetic::rl(self.a, self.get_flags().contains(CpuFlag::Carry));
 
                 self.a = value;
                 self.update_flags(|flags| {
-                    flags.zero = false;
-                    flags.sub = false;
-                    flags.half = false;
-                    flags.carry = carry;
+                    flags.remove(CpuFlag::Zero);
+                    flags.remove(CpuFlag::Sub);
+                    flags.remove(CpuFlag::Half);
+                    flags.set(CpuFlag::Carry, carry);
                 });
             }
             Instruction::Rl { src } => {
                 let input = self.fetch_byte(bus, src);
-                let (value, carry) = arithmetic::rl(input, self.get_flags().carry);
+                let (value, carry) =
+                    arithmetic::rl(input, self.get_flags().contains(CpuFlag::Carry));
 
                 self.store_byte(bus, src, value);
                 self.update_flags(|flags| {
-                    flags.zero = false;
-                    flags.sub = false;
-                    flags.half = false;
-                    flags.carry = carry;
+                    flags.remove(CpuFlag::Zero);
+                    flags.remove(CpuFlag::Sub);
+                    flags.remove(CpuFlag::Half);
+                    flags.set(CpuFlag::Carry, carry);
                 });
             }
             Instruction::Rrca => {
@@ -442,10 +444,10 @@ impl Cpu {
 
                 self.a = value;
                 self.update_flags(|flags| {
-                    flags.zero = false;
-                    flags.sub = false;
-                    flags.half = false;
-                    flags.carry = carry;
+                    flags.remove(CpuFlag::Zero);
+                    flags.remove(CpuFlag::Sub);
+                    flags.remove(CpuFlag::Half);
+                    flags.set(CpuFlag::Carry, carry);
                 });
             }
             Instruction::Rrc { src } => {
@@ -454,33 +456,35 @@ impl Cpu {
 
                 self.store_byte(bus, src, value);
                 self.update_flags(|flags| {
-                    flags.zero = value == 0;
-                    flags.sub = false;
-                    flags.half = false;
-                    flags.carry = carry;
+                    flags.set(CpuFlag::Zero, value == 0);
+                    flags.remove(CpuFlag::Sub);
+                    flags.remove(CpuFlag::Half);
+                    flags.set(CpuFlag::Carry, carry);
                 });
             }
             Instruction::Rra => {
-                let (value, carry) = arithmetic::rr(self.a, self.get_flags().carry);
+                let (value, carry) =
+                    arithmetic::rr(self.a, self.get_flags().contains(CpuFlag::Carry));
 
                 self.a = value;
                 self.update_flags(|flags| {
-                    flags.zero = false;
-                    flags.sub = false;
-                    flags.half = false;
-                    flags.carry = carry;
+                    flags.remove(CpuFlag::Zero);
+                    flags.remove(CpuFlag::Sub);
+                    flags.remove(CpuFlag::Half);
+                    flags.set(CpuFlag::Carry, carry);
                 });
             }
             Instruction::Rr { src } => {
                 let input = self.fetch_byte(bus, src);
-                let (value, carry) = arithmetic::rr(input, self.get_flags().carry);
+                let (value, carry) =
+                    arithmetic::rr(input, self.get_flags().contains(CpuFlag::Carry));
 
                 self.store_byte(bus, src, value);
                 self.update_flags(|flags| {
-                    flags.zero = value == 0;
-                    flags.sub = false;
-                    flags.half = false;
-                    flags.carry = carry;
+                    flags.set(CpuFlag::Zero, value == 0);
+                    flags.remove(CpuFlag::Sub);
+                    flags.remove(CpuFlag::Half);
+                    flags.set(CpuFlag::Carry, carry);
                 });
             }
             Instruction::Sla { src } => {
@@ -489,10 +493,10 @@ impl Cpu {
 
                 self.store_byte(bus, src, value);
                 self.update_flags(|flags| {
-                    flags.zero = value == 0;
-                    flags.sub = false;
-                    flags.half = false;
-                    flags.carry = carry;
+                    flags.set(CpuFlag::Zero, value == 0);
+                    flags.remove(CpuFlag::Sub);
+                    flags.remove(CpuFlag::Half);
+                    flags.set(CpuFlag::Carry, carry);
                 });
             }
             Instruction::Sra { src } => {
@@ -501,10 +505,10 @@ impl Cpu {
 
                 self.store_byte(bus, src, value);
                 self.update_flags(|flags| {
-                    flags.zero = value == 0;
-                    flags.sub = false;
-                    flags.half = false;
-                    flags.carry = carry;
+                    flags.set(CpuFlag::Zero, value == 0);
+                    flags.remove(CpuFlag::Sub);
+                    flags.remove(CpuFlag::Half);
+                    flags.set(CpuFlag::Carry, carry);
                 });
             }
             Instruction::Srl { src } => {
@@ -513,10 +517,10 @@ impl Cpu {
 
                 self.store_byte(bus, src, value);
                 self.update_flags(|flags| {
-                    flags.zero = value == 0;
-                    flags.sub = false;
-                    flags.half = false;
-                    flags.carry = carry;
+                    flags.set(CpuFlag::Zero, value == 0);
+                    flags.remove(CpuFlag::Sub);
+                    flags.remove(CpuFlag::Half);
+                    flags.set(CpuFlag::Carry, carry);
                 });
             }
             Instruction::Swap { src } => {
@@ -525,19 +529,19 @@ impl Cpu {
 
                 self.store_byte(bus, src, value);
                 self.update_flags(|flags| {
-                    flags.zero = value == 0;
-                    flags.sub = false;
-                    flags.half = false;
-                    flags.carry = false;
+                    flags.set(CpuFlag::Zero, value == 0);
+                    flags.remove(CpuFlag::Sub);
+                    flags.remove(CpuFlag::Half);
+                    flags.remove(CpuFlag::Carry);
                 });
             }
             Instruction::Bit { bit, src } => {
                 let input = self.fetch_byte(bus, src);
 
                 self.update_flags(|flags| {
-                    flags.zero = input & (1 << bit) == 0;
-                    flags.sub = false;
-                    flags.half = true;
+                    flags.set(CpuFlag::Zero, input & (1 << bit) == 0);
+                    flags.remove(CpuFlag::Sub);
+                    flags.insert(CpuFlag::Half);
                 })
             }
             Instruction::Res { bit, src } => {
@@ -557,15 +561,20 @@ impl Cpu {
             Instruction::Daa => {
                 let flags = self.get_flags();
                 let input = self.a;
-                let (value, carry) = arithmetic::daa(input, flags.carry, flags.half, flags.sub);
+                let (value, carry) = arithmetic::daa(
+                    input,
+                    flags.contains(CpuFlag::Carry),
+                    flags.contains(CpuFlag::Half),
+                    flags.contains(CpuFlag::Sub),
+                );
 
                 self.a = value;
                 self.update_flags(|flags| {
-                    flags.zero = value == 0;
-                    flags.half = false;
-                    flags.carry = carry;
+                    flags.set(CpuFlag::Zero, value == 0);
+                    flags.remove(CpuFlag::Half);
+                    flags.set(CpuFlag::Carry, carry);
                 });
-            },
+            }
         }
     }
 
@@ -708,11 +717,11 @@ mod tests {
     }
 
     #[track_caller]
-    fn test_instruction(instruction: Instruction, f: u8, ticks: u8) {
+    fn test_instruction(instruction: Instruction, f: CpuFlags, ticks: u8) {
         let mut cpu = Cpu::default();
         let mut bus = TestBus { ticks: 0 };
 
-        cpu.f = f;
+        cpu.f = f.bits();
         cpu.handle_instruction(&mut bus, instruction);
 
         assert_eq!(bus.ticks, ticks);
@@ -720,7 +729,7 @@ mod tests {
 
     #[test]
     fn nop() {
-        test_instruction(Instruction::Nop, 0, 0);
+        test_instruction(Instruction::Nop, CpuFlags::empty(), 0);
     }
 
     #[test]
@@ -730,7 +739,7 @@ mod tests {
                 offset: -1,
                 condition: None,
             },
-            0,
+            CpuFlags::empty(),
             1,
         );
 
@@ -739,7 +748,7 @@ mod tests {
                 offset: -1,
                 condition: None,
             },
-            0,
+            CpuFlags::empty(),
             1,
         );
     }
@@ -747,7 +756,7 @@ mod tests {
     #[test]
     fn jump_absolute() {
         // JP HL
-        test_instruction(Instruction::JumpHL, 0, 0);
+        test_instruction(Instruction::JumpHL, CpuFlags::empty(), 0);
 
         // JP 0x4242
         test_instruction(
@@ -755,7 +764,7 @@ mod tests {
                 address: 0x4242,
                 condition: None,
             },
-            0,
+            CpuFlags::empty(),
             1,
         );
 
@@ -766,7 +775,7 @@ mod tests {
                 address: 0x4242,
                 condition: Some(JumpCondition::Z),
             },
-            0,
+            CpuFlags::empty(),
             0,
         );
 
@@ -777,7 +786,7 @@ mod tests {
                 address: 0x4242,
                 condition: Some(JumpCondition::Z),
             },
-            CpuFlags::Z,
+            CpuFlag::Zero.into(),
             1,
         );
 
@@ -788,7 +797,7 @@ mod tests {
                 address: 0x4242,
                 condition: Some(JumpCondition::NZ),
             },
-            0,
+            CpuFlags::empty(),
             1,
         );
 
@@ -799,7 +808,7 @@ mod tests {
                 address: 0x4242,
                 condition: Some(JumpCondition::NZ),
             },
-            CpuFlags::Z,
+            CpuFlag::Zero.into(),
             0,
         );
     }
