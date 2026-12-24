@@ -1,5 +1,5 @@
-use super::mbc::CartridgeMapper;
 use super::cpu::Cpu;
+use super::mbc::CartridgeMapper;
 use super::mmu::Mmu;
 
 pub struct Emulator {
@@ -15,8 +15,7 @@ impl Emulator {
         }
     }
 
-    pub fn run(&mut self)
-    {
+    pub fn run(&mut self) {
         loop {
             self.cpu.handle_interrupts(&mut self.mmu);
 

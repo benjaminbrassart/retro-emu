@@ -1,4 +1,4 @@
-use super::{JumpCondition, Operand16, Operand8, Reg16, Reg8};
+use super::{JumpCondition, Operand8, Operand16, Reg8, Reg16};
 
 #[derive(Debug, PartialEq)]
 pub enum Instruction {

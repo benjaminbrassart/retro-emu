@@ -565,7 +565,7 @@ impl Cpu {
                     flags.half = false;
                     flags.carry = carry;
                 });
-            },
+            }
         }
     }
 
